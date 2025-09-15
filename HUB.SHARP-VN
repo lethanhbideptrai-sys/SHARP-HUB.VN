@@ -1,0 +1,127 @@
+-- load OrionLib
+local OrionLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/shlexware/Orion/main/source"))()
+local Players, RunService, UserInputService = game:GetService("Players"), game:GetService("RunService"), game:GetService("UserInputService")
+local LocalPlayer, Camera = Players.LocalPlayer, workspace.CurrentCamera
+
+local Settings = {
+    Aimbot = true,
+    AutoShoot = false,
+    ESP = true,
+    FOV = 150,
+    FOVCircleColor = Color3.fromRGB(0, 255, 0)
+}
+
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Visible = true
+FOVCircle.Radius = Settings.FOV
+FOVCircle.Thickness = 1.5
+FOVCircle.Color = Settings.FOVCircleColor
+FOVCircle.Filled = false
+FOVCircle.Position = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+
+local function getClosest()
+    local target, dist = nil, Settings.FOV
+    for _,plr in pairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") and plr.Character:FindFirstChildOfClass("Humanoid").Health > 0 then
+            local pos, onScreen = Camera:WorldToViewportPoint(plr.Character.HumanoidRootPart.Position)
+            if onScreen then
+                local mag = (Vector2.new(pos.X, pos.Y) - Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)).Magnitude
+                if mag < dist then
+                    dist = mag
+                    target = plr
+                end
+            end
+        end
+    end
+    return target
+end
+
+local function createESP(plr)
+    local box = Drawing.new("Square")
+    box.Visible = false
+    box.Color = Color3.fromRGB(255,0,0)
+    box.Thickness = 1.5
+    box.Filled = false
+    RunService.RenderStepped:Connect(function()
+        if Settings.ESP and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local root = plr.Character.HumanoidRootPart
+            local humanoid = plr.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid then
+                local pos, vis = Camera:WorldToViewportPoint(root.Position)
+                if vis then
+                    local height = math.clamp(humanoid.HipHeight * 6, 50, 200)
+                    local width = height/2
+                    box.Size = Vector2.new(width, height)
+                    box.Position = Vector2.new(pos.X - width/2, pos.Y - height/2)
+                    box.Visible = true
+                else
+                    box.Visible = false
+                end
+            end
+        else
+            box.Visible = false
+        end
+    end)
+end
+
+for _,plr in pairs(Players:GetPlayers()) do
+    if plr ~= LocalPlayer then
+        createESP(plr)
+    end
+end
+Players.PlayerAdded:Connect(function(plr)
+    if plr ~= LocalPlayer then
+        createESP(plr)
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    FOVCircle.Radius = Settings.FOV
+    FOVCircle.Color = Settings.FOVCircleColor
+    local target = getClosest()
+    if target and Settings.Aimbot then
+        local root = target.Character:FindFirstChild("HumanoidRootPart")
+        if root then
+            Camera.CFrame = CFrame.new(Camera.CFrame.Position, root.Position)
+            if Settings.AutoShoot and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool") then
+                mouse1press()
+                task.wait()
+                mouse1release()
+            end
+        end
+    end
+end)
+
+local Window = OrionLib:MakeWindow({Name="Aimbot & ESP Hub", HidePremium=false, SaveConfig=true, ConfigFolder="AimbotESP"})
+
+local TabAimbot = Window:MakeTab({Name="Aimbot", Icon="rbxassetid://4483345998", PremiumOnly=false})
+local TabESP = Window:MakeTab({Name="ESP", Icon="rbxassetid://4483345998", PremiumOnly=false})
+local TabSettings = Window:MakeTab({Name="Settings", Icon="rbxassetid://4483345998", PremiumOnly=false})
+
+TabAimbot:AddToggle({
+    Name="Enable Aimbot",
+    Default=Settings.Aimbot,
+    Callback=function(v) Settings.Aimbot=v end
+})
+
+TabAimbot:AddToggle({
+    Name="Auto Shoot",
+    Default=Settings.AutoShoot,
+    Callback=function(v) Settings.AutoShoot=v end
+})
+
+TabESP:AddToggle({
+    Name="Enable ESP",
+    Default=Settings.ESP,
+    Callback=function(v) Settings.ESP=v end
+})
+
+TabSettings:AddSlider({
+    Name="FOV Radius",
+    Min=50, Max=400, Default=Settings.FOV,
+    Color=Color3.fromRGB(0,255,0),
+    Increment=1,
+    Callback=function(v) Settings.FOV=v end
+})
+
+OrionLib:Init()
